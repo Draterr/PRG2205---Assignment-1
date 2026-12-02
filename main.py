@@ -21,7 +21,7 @@ Dependencies: none, standard library only.
 """
 
 # AI USE DECLARATION
-# AI use: TODO Yes / No
+# AI use: Yes 
 # Tool(s): TODO
 # Purpose and affected code: TODO name the functions
 # Justification: TODO
@@ -55,7 +55,7 @@ class Student(NamedTuple):
 
     student_id: str
     name: str
-    subjects_taken: dict      # {course_code: grade}
+    subjects_taken: dict      
 
 
 CATALOGUE = {
@@ -91,28 +91,32 @@ STUDENTS = [
     Student("0003", "Demo C", {}),
 ]
 
-
 # =============================================================================
 # 1. TARGET CHECK                                            OWNER: Yusup
 # =============================================================================
 
 # MECHANISM 2: ASSIGNING A FUNCTION TO A VARIABLE
-# .get is bound rather than called inline, so an unrecognised grade returns a
-# default instead of raising, and the lookup can be swapped in one place.
-# TODO Yusup: explain how and why.
+# Store the dictionary lookup as a callable so both functions can reuse
+# the same grade conversion and provide a default for missing grades.
 grade_to_point = GRADE_POINTS.get
 
 
 def meets_target(student, target_cgpa, target_subjects):
-    """Return True if the student reaches target_cgpa and has passed every
-    course in target_subjects.
+    """Return True if the student meets the CGPA target and passes all target subjects."""
 
-    MECHANISM 10: LIST COMPREHENSIONS
-    The subject check is one comprehension inside all(), stating the condition
-    for the whole set rather than accumulating a flag in a loop.
-    TODO Yusup: explain how and why.
-    """
-    raise NotImplementedError
+    if not 0 <= target_cgpa <= 4.0:
+        return False
+
+    # MECHANISM 10: LIST COMPREHENSIONS
+    # Build a list of pass/fail results without changing the student record.
+    # all() checks whether every required subject has been passed.
+    passed_subjects = [
+        code in CATALOGUE
+        and grade_to_point(student.subjects_taken.get(code), -1.0) >= PASS_POINT
+        for code in target_subjects
+    ]
+
+    return calculate_cgpa(student) >= target_cgpa and all(passed_subjects)
 
 
 # =============================================================================
@@ -120,16 +124,32 @@ def meets_target(student, target_cgpa, target_subjects):
 # =============================================================================
 
 def calculate_cgpa(student):
-    """Return the credit weighted CGPA, or 0.0 if nothing has been attempted.
+    """Return the credit-weighted CGPA, or 0.0 for an empty record."""
 
-    MECHANISM 8: REDUCING
-    Folds the taken courses into a running (total_points, total_credits) pair
-    and divides once at the end. Two accumulators advance together, which
-    sum() cannot do.
-    TODO Yusup: explain how and why, and note the empty-record edge case.
-    """
-    # reduce(step, student.subjects_taken.items(), (0.0, 0))
-    raise NotImplementedError
+    def step(totals, subject):
+        total_points, total_credits = totals
+        code, grade = subject
+        credits = CATALOGUE[code]["credits"]
+        points = grade_to_point(grade)
+
+        if points is None:
+            raise ValueError(f"Invalid grade: {grade}")
+
+        # Return updated totals instead of modifying the original data.
+        return total_points + points * credits, total_credits + credits
+
+    # MECHANISM 8: REDUCING
+    # Combine all attempted courses into one pair of totals in a single pass.
+    # Failed courses also count towards attempted credits.
+    total_points, total_credits = reduce(
+        step, student.subjects_taken.items(), (0.0, 0)
+    )
+
+    # The initial pair also handles empty records without division by zero.
+    if total_credits == 0:
+        return 0.0
+
+    return round(total_points / total_credits, 2)
 
 
 # =============================================================================
@@ -171,8 +191,7 @@ def eligibility_rules(student: Student, course_code: str, catalogue: dict) -> li
     ]
 
 #This is the main function that uses the eligibility rules to check if a student is eligible for a course   
-def is_eligible(student: Student, course_code: str, catalogue: dict)-> bool:
-    rules = eligibility_rules(student, course_code, catalogue)
+def is_eligible(course_code: str, rules: list[function])-> bool:
     return all(rule(course_code) for rule in rules)
 
 # =============================================================================
@@ -216,7 +235,7 @@ def make_not_passed_rule(student):
 
 def classify(cgpa_value):
     """Return the honours classification for a CGPA using HONOURS_BANDS."""
-    raise NotImplementedError
+    return filter(lambda x:cgpa_value > x[0] ,HONOURS_BANDS)
 
 
 def classify_all(students):
