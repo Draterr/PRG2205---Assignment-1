@@ -50,13 +50,6 @@ from typing import NamedTuple
 #       (function 4), so the catalogue entry needs that field.
 
 
-class Student(NamedTuple):
-    """Immutable student record. No methods: behaviour lives in functions."""
-
-    student_id: str
-    name: str
-    subjects_taken: dict      
-
 
 CATALOGUE = {
     "PRG1101": {"name": "Programming Fundamentals", "credits": 4,
@@ -86,9 +79,9 @@ HONOURS_BANDS = [(3.70, "First Class"),
                  (0.00, "Fail")]
 
 STUDENTS = [
-    Student("0001", "Demo A", {"PRG1101": "A", "MTH1114": "B+"}),
-    Student("0002", "Demo B", {"PRG1101": "C", "MTH1114": "F"}),
-    Student("0003", "Demo C", {}),
+    {"student_id":"0001", "name":"Demo A", "subjects_taken":{"PRG1101": "A", "MTH1114": "B+"}},
+    {"student_id":"0002", "name":"Demo B", "subjects_taken":{"PRG1101": "C", "MTH1114": "F"}},
+    {"student_id":"0003", "name":"Demo C", "subjects_taken":{}},
 ]
 
 # =============================================================================
@@ -112,7 +105,7 @@ def meets_target(student, target_cgpa, target_subjects):
     # all() checks whether every required subject has been passed.
     passed_subjects = [
         code in CATALOGUE
-        and grade_to_point(student.subjects_taken.get(code), -1.0) >= PASS_POINT
+        and grade_to_point(student["subjects_taken"][code], -1.0) >= PASS_POINT
         for code in target_subjects
     ]
 
@@ -142,7 +135,7 @@ def calculate_cgpa(student):
     # Combine all attempted courses into one pair of totals in a single pass.
     # Failed courses also count towards attempted credits.
     total_points, total_credits = reduce(
-        step, student.subjects_taken.items(), (0.0, 0)
+        step, student["subjects_taken"].items(), (0.0, 0)
     )
 
     # The initial pair also handles empty records without division by zero.
@@ -164,26 +157,26 @@ def check_course_exists(course_code: str, catalogue: dict)-> bool:
 
 #Loops through all the students courses taken and checks if the prerequisites for the course code are met
 #Returns Boolean
-def check_prerequisites_met(student: Student, course_code: str, catalogue: dict) -> bool:
+def check_prerequisites_met(student: dict, course_code: str, catalogue: dict) -> bool:
     required_prereqs = catalogue[course_code]["prereqs"]
     for req in required_prereqs:
-        if req not in student.subjects_taken:
+        if req not in student["subjects_taken"]:
             return False
     return True
 
 #Blueprint for function
-def check_min_cgpa(student: Student, course_code: str, catalogue: dict) -> bool:
+def check_min_cgpa(student: dict, course_code: str, catalogue: dict) -> bool:
     """Checks if the student meets the minimum CGPA requirement for a course."""
 
 #Checks if the student has already taken the course
-def not_already_taken(student: Student, course_code: str) -> bool:
-    if course_code not in student.subjects_taken:
+def not_already_taken(student: dict, course_code: str) -> bool:
+    if course_code not in student["subjects_taken"]:
         return True
     return False
 
 #Since each function outputs a boolean we can combine all of them into a single rule list, but since each
 #of them require a different set of parameters, we use lambda functions to pass the specific parameters needed    
-def eligibility_rules(student: Student, course_code: str, catalogue: dict) -> list:
+def eligibility_rules(student: dict, course_code: str, catalogue: dict) -> list:
     return [
         lambda code: check_course_exists(code, catalogue),
         lambda code: check_prerequisites_met(student, code, catalogue),
@@ -191,51 +184,18 @@ def eligibility_rules(student: Student, course_code: str, catalogue: dict) -> li
     ]
 
 #This is the main function that uses the eligibility rules to check if a student is eligible for a course   
-def is_eligible(course_code: str, rules: list[function])-> bool:
+def is_eligible(course_code: str, rules: list)-> bool:
     return all(rule(course_code) for rule in rules)
 
 # =============================================================================
-# 4. RULE FACTORIES                                          OWNER: Jordan
-# =============================================================================
-
-def make_min_cgpa_rule(student):
-    """Return a predicate: True when the student's CGPA meets the course
-    minimum.
-
-    MECHANISM 5: RETURNING FUNCTIONS
-    The student's CGPA is captured in the closure, so the returned predicate
-    takes only a course code. That uniform shape is what lets all the rules
-    sit in one list.
-    TODO Jordan: explain how and why a closure beats passing the student into
-    every rule at every call site.
-    """
-    raise NotImplementedError
-
-
-def make_prereq_rule(student):
-    """Return a predicate: True when the course has no unmet prerequisites.
-
-    MECHANISM 5 (second use). Calls unmet_prereqs from section 6.
-    """
-    raise NotImplementedError
-
-
-def make_not_passed_rule(student):
-    """Return a predicate: True when the student has not already passed the
-    course. A failed course passes this rule, since a retake is allowed.
-
-    MECHANISM 5 (third use).
-    """
-    raise NotImplementedError
-
-
-# =============================================================================
-# 5. GRADE AND HONOURS CLASSIFICATION                        OWNER: Ben
+# 4. GRADE AND HONOURS CLASSIFICATION                        OWNER: Ben
 # =============================================================================
 
 def classify(cgpa_value):
     """Return the honours classification for a CGPA using HONOURS_BANDS."""
-    return filter(lambda x:cgpa_value > x[0] ,HONOURS_BANDS)
+    all_bands = list(filter(lambda band:cgpa_value >= band[0] ,HONOURS_BANDS))
+    band = all_bands[0][1]
+    return band
 
 
 def classify_all(students):
@@ -247,11 +207,11 @@ def classify_all(students):
     function means it is reusable anywhere one student needs classifying.
     TODO Ben: explain how and why, and contrast with filtering in section 10.
     """
-    raise NotImplementedError
+    return list(map(lambda student:(student["name"],classify(calculate_cgpa(student))),students))
 
 
 # =============================================================================
-# 6. AVAILABLE COURSES                                       OWNER: Daniel
+# 5. AVAILABLE COURSES                                       OWNER: Daniel
 # =============================================================================
 
 def unmet_prereqs(course_code, subjects_taken, seen=None):
@@ -285,7 +245,7 @@ def available_courses(student):
 
 
 # =============================================================================
-# 7. STUDENT COURSE HANDLING                                 OWNER: Ben
+# 6. STUDENT COURSE HANDLING                                 OWNER: Ben
 # =============================================================================
 
 def add_course(student, course_code, grade):
@@ -294,7 +254,7 @@ def add_course(student, course_code, grade):
 
     TODO Ben: one line on why returning a copy beats mutating in place.
     """
-    raise NotImplementedError
+    return {**student,"subjects_taken":{**student["subjects_taken"],course_code: grade}}
 
 
 def credits_taken(student):
@@ -308,7 +268,7 @@ def credits_earned(student):
 
 
 # =============================================================================
-# 8. OUTPUT                                                  OWNER: see note
+# 7. OUTPUT                                                  OWNER: see note
 # =============================================================================
 # The group marked this as AI generated. Two consequences:
 #   - it must be named in the AI declaration at the top, with what was
@@ -329,7 +289,7 @@ def print_cohort_report(students):
 
 
 # =============================================================================
-# 9. CREDIT LIMIT                                            OWNER: Daniel
+# 8. CREDIT LIMIT                                            OWNER: Daniel
 # =============================================================================
 
 def within_credit_limit(student, chosen_courses):
@@ -349,7 +309,7 @@ def courses_within_limit(student, course_codes):
 
 
 # =============================================================================
-# 10. STUDENTS BY CLASSIFICATION                             OWNER: Daniel
+# 9. STUDENTS BY CLASSIFICATION                             OWNER: Daniel
 # =============================================================================
 
 def students_with_classification(students, classification):
@@ -362,7 +322,7 @@ def students_with_classification(students, classification):
 
 
 # =============================================================================
-# 11. UPDATE STUDENT INFO                                    OWNER: Ben
+# 10. UPDATE STUDENT INFO                                    OWNER: Ben
 # =============================================================================
 
 def update_student(student, **changes):
@@ -380,7 +340,6 @@ def main():
     """Demonstrate the program against the data at the top of this file."""
     # TODO group: per-student report, then the cohort report, then one
     # credit-limit example.
-    raise NotImplementedError
 
 
 if __name__ == "__main__":
