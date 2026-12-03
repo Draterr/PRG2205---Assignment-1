@@ -16,8 +16,7 @@ Group members and contributions:
     Daniel (ID)  Prerequisite resolution, credit limits, student queries.
                  Mechanisms: 7 filtering, 9 lambda expressions, 11 recursion.
 
-Run:  python main.py
-Dependencies: none, standard library only.
+Run:  python3 main.py
 """
 
 # AI USE DECLARATION
@@ -28,61 +27,8 @@ Dependencies: none, standard library only.
 # Verification: TODO what was tested, checked or changed
 
 from functools import reduce
-from typing import NamedTuple
+from data import CATALOGUE, GRADE_POINTS, PASS_POINT, HONOURS_BANDS, STUDENTS
 
-
-# =============================================================================
-# DATA                                                          OWNER: Ben
-# =============================================================================
-# MECHANISM 1: SEPARATING FUNCTIONS AND DATA
-# Catalogue and students hold no behaviour. Every function below takes this
-# data as a parameter and returns a new value instead of mutating it.
-# TODO Ben: explain why this matters here.
-#
-# SHAPE NOT FINALISED. Three decisions the group still needs to make:
-#   (a) subjects_taken must carry grades, not just course codes, or
-#       calculate_cgpa has nothing to work with. Dict {code: grade} is
-#       simplest; a list of (code, grade) tuples also works.
-#   (b) current_credit_hours is derivable from subjects_taken plus the
-#       catalogue. Storing it as well means two sources of truth that can
-#       disagree. Recommend deriving it and dropping the field.
-#   (c) min_cgpa per course is needed for the GPA eligibility rule
-#       (function 4), so the catalogue entry needs that field.
-
-
-
-CATALOGUE = {
-    "PRG1101": {"name": "Programming Fundamentals", "credits": 4,
-                "prereqs": [], "min_cgpa": 0.00},
-    "MTH1114": {"name": "Computer Mathematics", "credits": 4,
-                "prereqs": [], "min_cgpa": 0.00},
-    "PRG2205": {"name": "Programming Languages", "credits": 4,
-                "prereqs": ["PRG1101"], "min_cgpa": 0.00},
-    "CSC2103": {"name": "Data Structures", "credits": 4,
-                "prereqs": ["PRG1101", "MTH1114"], "min_cgpa": 2.00},
-    "CSC3209": {"name": "Operating Systems", "credits": 4,
-                "prereqs": ["CSC2103", "PRG2205"], "min_cgpa": 2.50},
-    "CSC3024": {"name": "Distributed Systems", "credits": 4,
-                "prereqs": ["CSC3209"], "min_cgpa": 2.50},
-}
-
-GRADE_POINTS = {"A": 4.00, "A-": 3.67, "B+": 3.33, "B": 3.00, "B-": 2.67,
-                "C+": 2.33, "C": 2.00, "D": 1.00, "F": 0.00}
-
-PASS_POINT = 2.00
-CREDIT_LIMIT = 20
-
-HONOURS_BANDS = [(3.70, "First Class"),
-                 (3.00, "Second Class Upper"),
-                 (2.50, "Second Class Lower"),
-                 (2.00, "Third Class"),
-                 (0.00, "Fail")]
-
-STUDENTS = [
-    {"student_id":"0001", "name":"Demo A", "subjects_taken":{"PRG1101": "A", "MTH1114": "B+"}},
-    {"student_id":"0002", "name":"Demo B", "subjects_taken":{"PRG1101": "C", "MTH1114": "F"}},
-    {"student_id":"0003", "name":"Demo C", "subjects_taken":{}},
-]
 
 # =============================================================================
 # 1. TARGET CHECK                                            OWNER: Yusup
@@ -92,6 +38,9 @@ STUDENTS = [
 # Store the dictionary lookup as a callable so both functions can reuse
 # the same grade conversion and provide a default for missing grades.
 grade_to_point = GRADE_POINTS.get
+
+def has_passed(grade):
+    return grade_to_point(grade, -1.0) >= PASS_POINT
 
 
 def meets_target(student, target_cgpa, target_subjects):
@@ -105,7 +54,7 @@ def meets_target(student, target_cgpa, target_subjects):
     # all() checks whether every required subject has been passed.
     passed_subjects = [
         code in CATALOGUE
-        and grade_to_point(student["subjects_taken"][code], -1.0) >= PASS_POINT
+        and has_passed(student["subjects_taken"].get(code))
         for code in target_subjects
     ]
 
@@ -151,22 +100,23 @@ def calculate_cgpa(student):
 
 #Checks if the course code exists in the first place
 #Returns Boolean
-def check_course_exists(course_code: str, catalogue: dict)-> bool:
-    normalised_course_code = course_code.upper().strip()
-    return normalised_course_code in catalogue
+def check_course_exists(course_code: str)-> bool:
+    return course_code in CATALOGUE
 
 #Loops through all the students courses taken and checks if the prerequisites for the course code are met
 #Returns Boolean
-def check_prerequisites_met(student: dict, course_code: str, catalogue: dict) -> bool:
-    required_prereqs = catalogue[course_code]["prereqs"]
+def check_prerequisites_met(student: dict, course_code: str) -> bool:
+    required_prereqs = CATALOGUE[course_code]["prereqs"]
     for req in required_prereqs:
-        if req not in student["subjects_taken"]:
+        if not has_passed(student["subjects_taken"].get(req)):
             return False
     return True
 
 #Blueprint for function
-def check_min_cgpa(student: dict, course_code: str, catalogue: dict) -> bool:
+def check_min_cgpa(student: dict, course_code: str) -> bool:
     """Checks if the student meets the minimum CGPA requirement for a course."""
+    min_cgpa = CATALOGUE[course_code]["min_cgpa"]
+    return calculate_cgpa(student) >= min_cgpa
 
 #Checks if the student has already taken the course
 def not_already_taken(student: dict, course_code: str) -> bool:
@@ -176,16 +126,18 @@ def not_already_taken(student: dict, course_code: str) -> bool:
 
 #Since each function outputs a boolean we can combine all of them into a single rule list, but since each
 #of them require a different set of parameters, we use lambda functions to pass the specific parameters needed    
-def eligibility_rules(student: dict, course_code: str, catalogue: dict) -> list:
+def eligibility_rules(student: dict) -> list:
     return [
-        lambda code: check_course_exists(code, catalogue),
-        lambda code: check_prerequisites_met(student, code, catalogue),
-        lambda code: not_already_taken(student, code)
+        lambda code: check_course_exists(code),
+        lambda code: check_prerequisites_met(student, code),
+        lambda code: not_already_taken(student, code),
+        lambda code: check_min_cgpa(student, code)
     ]
 
 #This is the main function that uses the eligibility rules to check if a student is eligible for a course   
 def is_eligible(course_code: str, rules: list)-> bool:
-    return all(rule(course_code) for rule in rules)
+    normalised_course_code = course_code.upper().strip()
+    return all(rule(normalised_course_code) for rule in rules)
 
 # =============================================================================
 # 4. GRADE AND HONOURS CLASSIFICATION                        OWNER: Ben
@@ -202,10 +154,7 @@ def classify_all(students):
     """Return (name, classification) for every student.
 
     MECHANISM 6: MAPPING
-    A one to one transformation: each student produces exactly one result, so
-    map expresses it directly. Keeping classify() as a separate single-student
-    function means it is reusable anywhere one student needs classifying.
-    TODO Ben: explain how and why, and contrast with filtering in section 10.
+    map here allows us to create classification by reusing the classify and calculate_cgpa function to each student, we can combine that result with the student name to create a tuple
     """
     return list(map(lambda student:(student["name"],classify(calculate_cgpa(student))),students))
 
@@ -234,11 +183,6 @@ def unmet_prereqs(course_code, subjects_taken, seen=None):
 
 def available_courses(student):
     """Return the courses the student can take now, closest to unlocked first.
-
-    MECHANISM 9: LAMBDA EXPRESSIONS
-    The sort key is inline because it is used once here and naming it would
-    add an indirection for no gain.
-    TODO Daniel: explain how and why.
     """
     # key=lambda c: (len(unmet_prereqs(c, student.subjects_taken)), c)
     raise NotImplementedError
@@ -252,40 +196,56 @@ def add_course(student, course_code, grade):
     """Return a NEW Student with the course recorded. The original is
     unchanged, which is what keeps the data passive (mechanism 1).
 
-    TODO Ben: one line on why returning a copy beats mutating in place.
+    A new student Dictionary is returned everytime a new course is taken.
+    This allows the original and updated version of student to be used independently
     """
     return {**student,"subjects_taken":{**student["subjects_taken"],course_code: grade}}
 
 
 def credits_taken(student):
     """Return total credits for all attempted courses."""
-    raise NotImplementedError
+    subjects = [*student["subjects_taken"]]
+    total_credit = reduce(lambda total, x: total + CATALOGUE[x]["credits"],subjects,0)
+    return total_credit
 
 
 def credits_earned(student):
     """Return total credits for passed courses only."""
-    raise NotImplementedError
+    subjects = student["subjects_taken"]
+    total = filter(lambda x: has_passed(subjects[x]),subjects)
+    passed_total_credit = reduce(lambda total, x: total + CATALOGUE[x]["credits"],total,0)
+    return passed_total_credit
+
 
 
 # =============================================================================
-# 7. OUTPUT                                                  OWNER: see note
+# 7. OUTPUT                                                  OWNER: Ben
 # =============================================================================
-# The group marked this as AI generated. Two consequences:
-#   - it must be named in the AI declaration at the top, with what was
-#     checked or changed;
-#   - no assessed mechanism is placed here on purpose. These functions only
-#     format strings that other sections produce, so nobody loses marks for a
-#     mechanism they did not write.
-
 
 def print_student_report(student):
     """Print CGPA, classification, credits and available courses."""
-    raise NotImplementedError
+    cgpa = calculate_cgpa(student)
+    classification = classify(cgpa)
+    total_credits = credits_earned(student)
+    student_name = student["name"]
+    student_id = student["student_id"]
+    student_courses = student["subjects_taken"].items()
+    courses_str = ", ".join(f"{k}: {v}" for k, v in student_courses) or None
+    credits_attempted = credits_taken(student)
+    #not yet implemented by daniel
+    # available_course = available_courses(student)
+    print(f"======== {student_name} ({student_id}) ========")
+    print(f"{'Completed':<18}{courses_str}")
+    print(f"{'CGPA':<18}{cgpa:.2f} ({classification})")
+    print(f"{'Credits': <18}{total_credits} earned / {credits_attempted} attempted\n")
+    print("Available Now")
+    # print(f"Courses: {total_credits}")
+    print("\n")
 
 
 def print_cohort_report(students):
     """Print the classification of every student."""
-    raise NotImplementedError
+    [print_student_report(i) for i in students]
 
 
 # =============================================================================
@@ -299,11 +259,6 @@ def within_credit_limit(student, chosen_courses):
 
 def courses_within_limit(student, course_codes):
     """Return the courses that still fit under the remaining credit budget.
-
-    MECHANISM 7: FILTERING
-    A selection over existing records with no transformation, which is what
-    filter expresses.
-    TODO Daniel: explain how and why.
     """
     raise NotImplementedError
 
@@ -314,9 +269,6 @@ def courses_within_limit(student, course_codes):
 
 def students_with_classification(students, classification):
     """Return the students in a given honours band.
-
-    MECHANISM 7 (second use). Uses classify() from section 5, so the band
-    boundaries stay defined in one place.
     """
     raise NotImplementedError
 
@@ -327,11 +279,8 @@ def students_with_classification(students, classification):
 
 def update_student(student, **changes):
     """Return a NEW Student with the given fields replaced.
-
-    NamedTuple._replace does this without mutation, so no caller can be
-    surprised by a record changing underneath it.
     """
-    raise NotImplementedError
+    return {**student, **changes}
 
 
 # =============================================================================
@@ -340,7 +289,7 @@ def main():
     """Demonstrate the program against the data at the top of this file."""
     # TODO group: per-student report, then the cohort report, then one
     # credit-limit example.
-
+    print_cohort_report(STUDENTS)
 
 if __name__ == "__main__":
     main()
