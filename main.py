@@ -167,25 +167,38 @@ def unmet_prereqs(course_code, subjects_taken, seen=None):
     """Return every prerequisite not yet passed, direct and indirect.
 
     MECHANISM 11: RECURSION
-    A course is blocked by its own missing prerequisites plus whatever blocks
-    those. The definition is recursive and the chain has no fixed depth, so
-    the function mirrors the rule directly instead of managing a stack by hand.
-    TODO Daniel: explain how and why. Justify it as matching the shape of the
-    data, not as being shorter.
+    For each prerequisite the student has not passed, the function calls itself
+    on it, so that course's own missing prerequisites are collected too.
 
-    `seen` guards two real cases: a prerequisite reachable by more than one
-    path, and a circular chain in the catalogue that would otherwise raise
-    RecursionError. Start with `if seen is None: seen = set()` so the default
-    is not a shared mutable.
+    Why recursion: the prerequisite chain has no fixed depth (CSC3024 ->
+    CSC3209 -> CSC2103 -> PRG1101), so nested loops cannot cover it. The
+    function follows the rule directly: a course is blocked by its own missing
+    prerequisites plus whatever blocks those.
+
+    `seen` stops repeated work when two paths reach the same prerequisite
+    (PRG1101 under CSC2103 and PRG2205), and stops infinite recursion if the
+    catalogue has a circular chain.
     """
-    raise NotImplementedError
+    if seen is None:
+        seen = set()
+
+    for prereq in CATALOGUE[course_code]["prereqs"]:
+        if prereq in seen:
+            continue
+        if has_passed(subjects_taken.get(prereq)):
+            continue
+        seen.add(prereq)
+        unmet_prereqs(prereq, subjects_taken, seen)
+
+    return seen
 
 
 def available_courses(student):
-    """Return the courses the student can take now, closest to unlocked first.
+    """Return the courses the student has not taken and has the CGPA for,
+    sorted by (number of missing prerequisites, fewest first), then by course code.
     """
-    # key=lambda c: (len(unmet_prereqs(c, student.subjects_taken)), c)
-    raise NotImplementedError
+    candidates = filter(lambda c: not_already_taken(student,c) and check_min_cgpa(student, c), CATALOGUE)
+    return sorted(candidates, key=lambda c:(len(unmet_prereqs(c, student["subjects_taken"])),c))
 
 
 # =============================================================================
@@ -270,7 +283,7 @@ def courses_within_limit(student, course_codes):
 def students_with_classification(students, classification):
     """Return the students in a given honours band.
     """
-    raise NotImplementedError
+    return list(filter(lambda s: classify(calculate_cgpa(s)) == classification, students))
 
 
 # =============================================================================
