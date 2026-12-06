@@ -234,27 +234,63 @@ def credits_earned(student):
 # =============================================================================
 # 7. OUTPUT                                                  OWNER: Ben
 # =============================================================================
+def _format_courses_taken(subjects_taken: dict) -> str:
+    if not subjects_taken:
+        return "No Courses Available!"
+    return ", ".join(f"{code}: {grade}" for code, grade in subjects_taken.items())
 
-def print_student_report(student):
-    """Print CGPA, classification, credits and available courses."""
+
+def _format_available_courses(available: list) -> str:
+    if not available:
+        return "  No Courses Available!"
+    return "\n".join(
+        f"  {code:<18}{CATALOGUE[code]['name']:<25}{CATALOGUE[code]['credits']:>5}"
+        for code in available
+    )
+
+
+def _format_locked_courses(locked: list, subjects_taken: dict) -> str:
+    if not locked:
+        return "  No Courses Available!"
+    lines = []
+    for code in locked:
+        missing = ", ".join(unmet_prereqs(code, subjects_taken))
+        lines.append(f"  {code:<18}{CATALOGUE[code]['name']:<25}needs {missing}")
+    return "\n".join(lines)
+
+
+def print_student_report(student: dict) -> None:
+    """Print CGPA, classification, credits, and available courses."""
     cgpa = calculate_cgpa(student)
     classification = classify(cgpa)
-    total_credits = credits_earned(student)
-    student_name = student["name"]
-    student_id = student["student_id"]
-    student_courses = student["subjects_taken"].items()
-    courses_str = ", ".join(f"{k}: {v}" for k, v in student_courses) or None
+    credits_earned_total = credits_earned(student)
     credits_attempted = credits_taken(student)
-    #not yet implemented by daniel
-    # available_course = available_courses(student)
-    print(f"======== {student_name} ({student_id}) ========")
-    print(f"{'Completed':<18}{courses_str}")
-    print(f"{'CGPA':<18}{cgpa:.2f} ({classification})")
-    print(f"{'Credits': <18}{total_credits} earned / {credits_attempted} attempted\n")
-    print("Available Now")
-    # print(f"Courses: {total_credits}")
-    print("\n")
+    taken = student["subjects_taken"]
+    available = available_courses(student)
 
+    taken_set = set(taken)
+    available_set = set(available)
+    locked = [
+        code for code in CATALOGUE
+        if code not in taken_set and code not in available_set
+    ]
+
+    print(f"======== {student['name']} ({student['student_id']}) ========")
+    print(f"{'Completed':<18}{_format_courses_taken(taken)}")
+    print(f"{'CGPA':<18}{cgpa:.2f} ({classification})")
+    print(f"{'Credits':<18}{credits_earned_total} earned / {credits_attempted} attempted")
+    print()
+
+    print("Available Now")
+    print(_format_available_courses(available))
+    print()
+
+    print("Fits your credit budget")
+    print()
+
+    print("Locked")
+    print(_format_locked_courses(locked, taken))
+    print()
 
 def print_cohort_report(students):
     """Print the classification of every student."""
