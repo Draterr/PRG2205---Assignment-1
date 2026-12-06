@@ -194,7 +194,7 @@ def available_courses(student):
     """Return the courses the student has not taken and has the CGPA for,
     sorted by (number of missing prerequisites, fewest first), then by course code.
     """
-    candidates = filter(lambda c: is_eligible(student,c), CATALOGUE)
+    candidates = filter(lambda c: is_eligible(c,eligibility_rules(student)), CATALOGUE)
     return sorted(candidates, key=lambda c:(len(unmet_prereqs(c, student["subjects_taken"])),c))
 
 
