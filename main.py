@@ -98,13 +98,11 @@ def calculate_cgpa(student):
 # 3. ELIGIBILITY                                             OWNER: Jordan
 # =============================================================================
 
-#Checks if the course code exists in the first place
-#Returns Boolean
+#Checks if the course code exists in the first place, ensuring spaces and case sensitivity are removed
 def check_course_exists(course_code: str)-> bool:
-    return course_code in CATALOGUE
+    return course_code.upper().strip() in CATALOGUE
 
-#Loops through all the students courses taken and checks if the prerequisites for the course code are met
-#Returns Boolean
+#Loops through all the students courses taken and checks if the prerequisites for the inputted course code are met
 def check_prerequisites_met(student: dict, course_code: str) -> bool:
     required_prereqs = CATALOGUE[course_code]["prereqs"]
     for req in required_prereqs:
@@ -112,9 +110,8 @@ def check_prerequisites_met(student: dict, course_code: str) -> bool:
             return False
     return True
 
-#Blueprint for function
+#Checks if the student meets the minimum CGPA requirement for a course
 def check_min_cgpa(student: dict, course_code: str) -> bool:
-    """Checks if the student meets the minimum CGPA requirement for a course."""
     min_cgpa = CATALOGUE[course_code]["min_cgpa"]
     return calculate_cgpa(student) >= min_cgpa
 
