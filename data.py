@@ -1,20 +1,12 @@
 # =============================================================================
-# DATA                                                          OWNER: Ben
+# DATA                                                          
 # =============================================================================
-# MECHANISM 1: SEPARATING FUNCTIONS AND DATA
-# Catalogue and students hold no behaviour. Every function below takes this
-# data as a parameter and returns a new value instead of mutating it.
-# TODO Ben: explain why this matters here.
-#
-# SHAPE NOT FINALISED. Three decisions the group still needs to make:
-#   (a) subjects_taken must carry grades, not just course codes, or
-#       calculate_cgpa has nothing to work with. Dict {code: grade} is
-#       simplest; a list of (code, grade) tuples also works.
-#   (b) current_credit_hours is derivable from subjects_taken plus the
-#       catalogue. Storing it as well means two sources of truth that can
-#       disagree. Recommend deriving it and dropping the field.
-#   (c) min_cgpa per course is needed for the GPA eligibility rule
-#       (function 4), so the catalogue entry needs that field.
+"""
+MECHANISM 1: SEPARATING FUNCTIONS AND DATA
+DATA and FUNCTIONS are separate, data have no method or behaviours, they are simply the data itself.
+Whenever they have to be modified, they are passed into functions instead of bundled in with methods like in OOP.
+This allows the data to be highly reusable as there are no need to adhere to things like class hierachy.
+"""
 
 CATALOGUE = {
     "PRG1101": {"name": "Programming Fundamentals", "credits": 4,
