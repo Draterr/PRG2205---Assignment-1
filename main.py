@@ -13,7 +13,7 @@ Group members and contributions:
                  arguments, 5 returning functions.
     Ben    (24134157)  Student record handling and grade classification.
                  Mechanisms: 1 separating functions and data, 6 mapping.
-    Daniel (ID)  Prerequisite resolution, credit limits, student queries.
+    Daniel (24152399)  Prerequisite resolution, credit limits, student queries.
                  Mechanisms: 7 filtering, 9 lambda expressions, 11 recursion.
 
 Run:  python3 main.py
@@ -27,7 +27,7 @@ Run:  python3 main.py
 # Verification: TODO what was tested, checked or changed
 
 from functools import reduce
-from data import CATALOGUE, GRADE_POINTS, PASS_POINT, HONOURS_BANDS, STUDENTS
+from data import CATALOGUE, GRADE_POINTS, PASS_POINT, HONOURS_BANDS, STUDENTS, CREDIT_LIMIT
 
 
 # =============================================================================
@@ -211,16 +211,24 @@ def unmet_prereqs(course_code, subjects_taken, seen=None):
 
 
 def available_courses(student):
-    """Return the courses the student has not taken and has the CGPA for,
-    sorted by (number of missing prerequisites, fewest first), then by course code.
+    """Return the courses the student can take now, in course-code order.
+
+    MECHANISM 7: FILTERING
+    filter() goes through the catalogue and keeps only the courses that pass
+    every eligibility rule for this student. A for loop would need an empty
+    list, an if check and an append. filter states the rule directly: keep
+    the courses that are allowed.
+
+    MECHANISM 9: LAMBDA EXPRESSIONS
+    The lambda takes one course code and checks it against the rules built
+    for this student. It is written inline because it is used only here and
+    it needs the `rules` made from this function's `student`.
+
+    Courses that are not eligible yet are shown as Locked in the report,
+    together with what they still need (see unmet_prereqs).
     """
-    # TODO Daniel: Mechanism 7 (filtering) & Mechanism 9 (lambda expressions) -
-    # explain how filtering and lambda are used here and why they help.
-    candidates = filter(lambda c: is_eligible(c, eligibility_rules(student)), CATALOGUE)
-    return sorted(
-        candidates,
-        key=lambda c: (len(unmet_prereqs(c, student["subjects_taken"])), c),
-    )
+    rules = eligibility_rules(student)
+    return sorted(filter(lambda c: is_eligible(c, rules), CATALOGUE))
 
 
 # =============================================================================
@@ -325,14 +333,21 @@ def print_cohort_report(students):
 # =============================================================================
 
 def within_credit_limit(student, chosen_courses):
-    """Return True if the chosen courses fit under CREDIT_LIMIT."""
-    raise NotImplementedError
+    """Return True if the chosen courses fit under CREDIT_LIMIT.
+    
+    Only the chosen courses credits are added; a total equal to the limit
+    still fits.
+    """
+    return sum([CATALOGUE[code]["credits"] for code in chosen_courses]) <= CREDIT_LIMIT
 
 
 def courses_within_limit(student, course_codes):
     """Return the courses that still fit under the remaining credit budget.
+
+    Keeps a course only if the kept courses plus this one fit under
+    CREDIT_LIMIT. It reuses within_credit_limit so the rule is in one place.
     """
-    raise NotImplementedError
+    return reduce(lambda kept, c: kept + [c] if within_credit_limit(student, kept + [c]) else kept, course_codes, [])
 
 
 # =============================================================================
