@@ -1,11 +1,17 @@
 # =============================================================================
-# DATA                                                          
+# DATA
 # =============================================================================
 """
 MECHANISM 1: SEPARATING FUNCTIONS AND DATA
-DATA and FUNCTIONS are separate, data have no method or behaviours, they are simply the data itself.
-Whenever they have to be modified, they are passed into functions instead of bundled in with methods like in OOP.
-This allows the data to be highly reusable as there are no need to adhere to things like class hierachy.
+The catalogue, grading scale, honours bands and student records in this file
+are plain dictionaries and lists with no methods. All the rules are functions
+in main.py that take a record and return a result, e.g. calculate_cgpa(student).
+
+Advantages:
+- Data can be changed just in this file with no code changes required. A new course or student added here will be picked up by the whole program.
+- Functions never modify a record. add_course returns a new student instead,
+  so the report can show a student's real record and their projected next
+  semester side by side without one overwriting the other.
 """
 
 CATALOGUE = {
@@ -36,7 +42,43 @@ HONOURS_BANDS = [(3.70, "First Class"),
                  (0.00, "Fail")]
 
 STUDENTS = [
-    {"student_id":"0001", "name":"Demo A", "subjects_taken":{"PRG1101": "A", "MTH1114": "B+"}},
-    {"student_id":"0002", "name":"Demo B", "subjects_taken":{"PRG1101": "C", "MTH1114": "F"}},
-    {"student_id":"0003", "name":"Demo C", "subjects_taken":{}},
+#new student
+    {
+        "student_id": "0001",
+        "name": "Aisha",
+        "subjects_taken": {},
+    },
+#student with no target and no current_courses
+    {
+        "student_id": "0002",
+        "name": "Farid",
+        "subjects_taken": {"PRG1101": "C", "MTH1114": "C",
+                           "PRG2205": "C", "CSC2103": "B-"},
+        "current_courses": [],
+    },
+#student with a target but no current courses
+    {
+        "student_id": "0003",
+        "name": "Chloe",
+        "subjects_taken": {"PRG1101": "A", "MTH1114": "F", "PRG2205": "A"},
+        "current_courses": [],
+        "target": {"cgpa": 2.50, "subjects": ["MTH1114"]},
+    },
+#student with a target and a current course but they are not related
+    {
+        "student_id": "0004",
+        "name": "Hana",
+        "subjects_taken": {"PRG1101": "A", "MTH1114": "A", "PRG2205": "D"},
+        "current_courses": ["CSC2103"],
+        "target": {"cgpa": 3.00, "subjects": ["PRG2205"]},
+    },
+#student with a target that has already been met and a current course
+    {
+        "student_id": "0005",
+        "name": "Emma",
+        "subjects_taken": {"PRG1101": "A", "MTH1114": "A",
+                           "PRG2205": "A-", "CSC2103": "A"},
+        "current_courses": ["CSC3209"],
+        "target": {"cgpa": 3.70, "subjects": ["CSC2103"]},
+    },
 ]
