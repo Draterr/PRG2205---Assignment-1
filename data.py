@@ -19,6 +19,12 @@ CATALOGUE = {
                 "prereqs": [], "min_cgpa": 0.00},
     "MTH1114": {"name": "Computer Mathematics", "credits": 4,
                 "prereqs": [], "min_cgpa": 0.00},
+    "NET1102": {"name": "Computer Networking", "credits": 4,
+                "prereqs": [], "min_cgpa": 0.00},
+    "DBS1103": {"name": "Database Systems", "credits": 4,
+                "prereqs": [], "min_cgpa": 0.00},
+    "WEB1104": {"name": "Web Fundamentals", "credits": 4,
+                "prereqs": [], "min_cgpa": 0.00},
     "PRG2205": {"name": "Programming Languages", "credits": 4,
                 "prereqs": ["PRG1101"], "min_cgpa": 0.00},
     "CSC2103": {"name": "Data Structures", "credits": 4,
@@ -29,10 +35,10 @@ CATALOGUE = {
                 "prereqs": ["CSC3209"], "min_cgpa": 2.50},
 }
 
-GRADE_POINTS = {"A": 4.00, "A-": 3.67, "B+": 3.33, "B": 3.00, "B-": 2.67,
-                "C+": 2.33, "C": 2.00, "D": 1.00, "F": 0.00}
+GRADE_POINTS = {"A+": 4.00, "A": 3.8, "B+": 3.5, "B": 3.30,
+                "C+": 3.00, "C": 2.5, "F": 0.00}
 
-PASS_POINT = 2.00
+PASS_POINT = 2.50
 CREDIT_LIMIT = 20
 
 HONOURS_BANDS = [(3.70, "First Class"),
@@ -42,21 +48,24 @@ HONOURS_BANDS = [(3.70, "First Class"),
                  (0.00, "Fail")]
 
 STUDENTS = [
-#new student
+#New student
+#Highlight unable to take most courses with prerequisites and no current courses
     {
         "student_id": "0001",
         "name": "Aisha",
         "subjects_taken": {},
     },
-#student with no target and no current_courses
+#Student with no target and no current_courses
+#Highlights an example of a student who has passed all courses taken
     {
         "student_id": "0002",
         "name": "Farid",
         "subjects_taken": {"PRG1101": "C", "MTH1114": "C",
-                           "PRG2205": "C", "CSC2103": "B-"},
+                           "PRG2205": "C", "CSC2103": "B"},
         "current_courses": [],
     },
 #student with a target but no current courses
+#Highlights a student who has failed a course and has the option to RETAKE it
     {
         "student_id": "0003",
         "name": "Chloe",
@@ -64,20 +73,21 @@ STUDENTS = [
         "current_courses": [],
         "target": {"cgpa": 2.50, "subjects": ["MTH1114"]},
     },
-#student with a target and a current course but they are not related
+#Student with a target and a current course but they are not related
+#Highlights a student who has passed all subjects taken and has 16 extra credits to use
     {
         "student_id": "0004",
         "name": "Hana",
-        "subjects_taken": {"PRG1101": "A", "MTH1114": "A", "PRG2205": "D"},
+        "subjects_taken": {"PRG1101": "A", "MTH1114": "A", "PRG2205": "C"},
         "current_courses": ["CSC2103"],
         "target": {"cgpa": 3.00, "subjects": ["PRG2205"]},
     },
-#student with a target that has already been met and a current course
+#Student with a target that has already been met and a current course
     {
         "student_id": "0005",
         "name": "Emma",
         "subjects_taken": {"PRG1101": "A", "MTH1114": "A",
-                           "PRG2205": "A-", "CSC2103": "A"},
+                           "PRG2205": "A+", "CSC2103": "A"},
         "current_courses": ["CSC3209"],
         "target": {"cgpa": 3.70, "subjects": ["CSC2103"]},
     },

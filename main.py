@@ -144,24 +144,22 @@ def check_min_cgpa(student: dict, course_code: str) -> bool:
 
 
 def not_already_taken(student: dict, course_code: str) -> bool:
-    if course_code not in student["subjects_taken"]:
-        return True
-    return False
+    if course_code in student["subjects_taken"] and has_passed(student["subjects_taken"].get(course_code)) is True:
+        return False
+    return True
 
-
-# MECHANISM 5: RETURNING FUNCTIONS
-#     TODO Jordan: explanation
-#
-# Advantages:
-#     - TODO Jordan
 
 def eligibility_rules(student: dict) -> list[Callable[[str], bool]]:
     """
     MECHANISM 3: CREATING AND USING A LIST OF FUNCTIONS
-        TODO Jordan: explanation
+    Since a student needs to check multiple eligible rules for the same course input,
+    while check course exists requires a different input, we use lambda functions to pass
+    exactly the right arguments to each function. 
+    This allows us to create a list of functions that can be called with the same course code input.
 
     Advantages:
-        - TODO Jordan
+    - Compiles all the necessary eligible rules into one list, making it easy to manage and update.
+    - Each rule can be independently modified or replaced without affecting the others.   
     """
     return [
         lambda code: check_course_exists(code),
@@ -170,15 +168,27 @@ def eligibility_rules(student: dict) -> list[Callable[[str], bool]]:
         lambda code: check_min_cgpa(student, code),
     ]
 
+def make_eligibility_checker(rules: list[Callable[[str],bool]]) -> Callable[[str], bool]:
+    """
+    MECHANISM 4: PASSING FUNCTIONS AS ARGUMENTS & MECHANISM 5: RETURNING FUNCTIONS
+    Creates create a eligibility checker that accepts a function that contains a list of functions
+    rather than hardcoding the rules into the eligibility checker. 
+    This allows for more flexibility and reusability of the eligibility checker function in the case
+    of different set of eligible rules.
+    We also return the function check_eligibility so that it can be reused with different course code inputs.
+    We don't have to constantly input rules everytime we want to check elibility but instead make an eligibility 
+    checker with the rules and then use that to check for different course codes.
 
-# MECHANISM 4: PASSING FUNCTIONS AS ARGUMENTS
-#     TODO Jordan: explanation
-#
-# Advantages:
-#     - TODO Jordan
-def is_eligible(course_code: str, rules: list[Callable[[str], bool]]) -> bool:
-    normalised_course_code = course_code.upper().strip()
-    return all(rule(normalised_course_code) for rule in rules)
+    Advantages:
+    - The eligibility checker can be reused with different course code inputs without having to input the rules each time.
+    - Accepts a function that contains a list of function for flexibility and reusability.
+    """
+
+    def check_eligibility(course_code: str) -> bool:
+        normalized_course_code = course_code.upper().strip()
+        return all(rule(normalized_course_code) for rule in rules)
+
+    return check_eligibility
 
 
 def classify(cgpa_value: float) -> str:
@@ -267,8 +277,8 @@ def available_courses(student: dict) -> list[str]:
     Courses that are not eligible yet are shown as Locked in the report,
     together with what they still need (see unmet_prereqs).
     """
-    rules = eligibility_rules(student)
-    return sorted(filter(lambda c: is_eligible(c, rules), CATALOGUE))
+    can_take = make_eligibility_checker(eligibility_rules(student))
+    return sorted(filter(lambda c: can_take(c), CATALOGUE))
 
 def add_course(student: dict, course_code: str, grade: str) -> dict:
     """Return a NEW Student with the course recorded. The original is
@@ -306,14 +316,14 @@ def _format_courses_taken(subjects_taken: dict) -> str:
     return ", ".join(f"{code}: {grade}" for code, grade in subjects_taken.items())
 
 
-def _format_available_courses(available: list[str], current_courses: list[str]) -> str:
+def _format_available_courses(available: list[str], current_courses: list[str],taken: list[str]) -> str:
     current_set = set(current_courses)
     filtered = [code for code in available if code not in current_set]
     if not filtered:
         return "  No Courses Available!"
     return "\n".join(
         f"  {code:<18}{CATALOGUE[code]['name']:<25}{CATALOGUE[code]['credits']:>5}"
-        for code in filtered
+         if code not in taken else f"  {code:<18}{CATALOGUE[code]['name']:<25}{CATALOGUE[code]['credits']:>5}(RETAKE)" for code in filtered
     )
 
 
@@ -371,7 +381,7 @@ def print_student_report(student: dict) -> None:
     print()
 
     print("Available Now")
-    print(_format_available_courses(available, current_list))
+    print(_format_available_courses(available, current_list,taken))
     print()
 
     print(f"Fits your credit budget ({remaining_credit} remaining)")
