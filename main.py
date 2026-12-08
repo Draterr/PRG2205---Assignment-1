@@ -16,7 +16,7 @@ Group members and contributions:
     Daniel (24152399)  Prerequisite resolution, credit limits, student queries.
                  Mechanisms: (7) filtering, (9) lambda expressions, (11) recursion.
 
-Dependices: standard library only.
+Dependencies: Python 3.9 or later, standard library only.
 Run:  python3 main.py
 """
 
@@ -64,7 +64,7 @@ Advantages:
 grade_to_point = GRADE_POINTS.get
 
 
-def has_passed(grade: str) -> bool:
+def has_passed(grade: Optional[str]) -> bool:
     return grade_to_point(grade, -1.0) >= PASS_POINT
 
 
@@ -427,8 +427,8 @@ def courses_within_limit(course_codes: list[str], limit: int = CREDIT_LIMIT) -> 
     """Return the courses that still fit under the remaining credit budget.
 
     MECHANISM 9: LAMBDA EXPRESSIONS
-        The lambda takes one course code and checks it against the rules built
-        for this student.
+        The lambda is the step function for the reduce function. It takes the courses kept so far and the next course code,
+        and returns the kept list with that course added if it still fits under 'limit', or unchanged if not.
 
     Advantages:
         - It is written inline and it is used only here. so where it is written is where it is used. Improving the readability
