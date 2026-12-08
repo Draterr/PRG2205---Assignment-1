@@ -16,21 +16,29 @@ Group members and contributions:
     Daniel (24152399)  Prerequisite resolution, credit limits, student queries.
                  Mechanisms: (7) filtering, (9) lambda expressions, (11) recursion.
 
-Requires: Python 3.9 or later, standard library only.
+Dependices: standard library only.
 Run:  python3 main.py
 """
 
 """
 AI USE DECLARATION
 AI use: Yes
-Tool(s): Claude
-Purpose and affected code: The functions that were affected by AI were print_student_report,_format_current_courses,_format_courses_taken,_format_available_courses,_format_locked_courses.
-AI was also used to generate the demo data in data.py, namely CATALOGUE and STUDENTS.
-Comments were also rephrased with AI, we wrote the initial version for each comment and we had AI improve it to make it more concise and easier to understand.
+Tool(s): Claude,Gemini
+Purpose and affected code:
+    - The functions that were affected by AI were print_student_report,_format_current_courses,_format_courses_taken,_format_available_courses,_format_locked_courses.
+    - AI was also used to generate the demo data in data.py, namely CATALOGUE and STUDENTS.
+    - Comments were also rephrased with AI, we wrote the initial version for each comment and we had AI improve it to make it more concise and easier to understand.
+    Some type hinting were added by AI, like the Callable and Optional types
 
-Justification: Ben wrote the initial ouput print_student_report, we simply asked AI to refactor the code so it is more readable, claude created all of the separate _format functions to modularise the code.
+Justification: 
+    - Ben wrote the initial ouput print_student_report, we simply asked AI to refactor the code so it is more readable, claude created all of the separate _format functions to modularise the code.
+    - We initially came up with the first 3 basic student demo, but to ensure that our data is comprehensive, we asked AI to also generate 2 more for a bigger coverage.
+    - This is the first time we have used type hinting, we are familiar with the basic primitive types. But when it comes to more complicated ones like Optional and Callable, we didn't know what to use. Therefore we asked AI on what is the right type to use.
 
-Verification: We took a screenshot of the previous output and ensure that the AI refactoration kept the same output. For the sample data, each of us made sure to look through the data to ensure that they are relaistic. Some generated data had students retaking a course they had already passed. Therefore, we all looked through the data to ensure consistency.
+Verification: 
+    - For the output code, We took a screenshot of the previous output and ensure that the AI refactoration kept the same output.
+    - For the sample data, each of us made sure to look through the data to ensure that they are relaistic. Some generated data had students retaking a course they had already passed. Therefore, we all looked through the data to ensure consistency.
+    - For the type hinting code, we read up about the two AI suggested types, Callable and Optional. After understanding the type, we clarified that this is exactly the type that we were looking for.
 
 """
 
@@ -56,7 +64,7 @@ Advantages:
 grade_to_point = GRADE_POINTS.get
 
 
-def has_passed(grade: Optional[str]) -> bool:
+def has_passed(grade: str) -> bool:
     return grade_to_point(grade, -1.0) >= PASS_POINT
 
 
@@ -171,7 +179,7 @@ def eligibility_rules(student: dict) -> list[Callable[[str], bool]]:
 def make_eligibility_checker(rules: list[Callable[[str],bool]]) -> Callable[[str], bool]:
     """
     MECHANISM 4: PASSING FUNCTIONS AS ARGUMENTS & MECHANISM 5: RETURNING FUNCTIONS
-    Creates create a eligibility checker that accepts a function that contains a list of functions
+    Creates create a eligibility checker that accepts a list of functions
     rather than hardcoding the rules into the eligibility checker. 
     This allows for more flexibility and reusability of the eligibility checker function in the case
     of different set of eligible rules.
@@ -265,14 +273,6 @@ def available_courses(student: dict) -> list[str]:
         - A for loop would need an empty list, an if check and an append.
           filter states the rule directly: keep the courses that are allowed.
 
-    MECHANISM 9: LAMBDA EXPRESSIONS
-        The lambda takes one course code and checks it against the rules built
-        for this student.
-
-    Advantages:
-        - It is written inline because it is used only here.
-        - It can use the `rules` made from this function's `student` without
-          them being passed in separately.
 
     Courses that are not eligible yet are shown as Locked in the report,
     together with what they still need (see unmet_prereqs).
@@ -316,14 +316,14 @@ def _format_courses_taken(subjects_taken: dict) -> str:
     return ", ".join(f"{code}: {grade}" for code, grade in subjects_taken.items())
 
 
-def _format_available_courses(available: list[str], current_courses: list[str],taken: list[str]) -> str:
+def _format_available_courses(available: list[str], current_courses: list[str],taken: dict) -> str:
     current_set = set(current_courses)
     filtered = [code for code in available if code not in current_set]
     if not filtered:
         return "  No Courses Available!"
     return "\n".join(
         f"  {code:<18}{CATALOGUE[code]['name']:<25}{CATALOGUE[code]['credits']:>5}"
-         if code not in taken else f"  {code:<18}{CATALOGUE[code]['name']:<25}{CATALOGUE[code]['credits']:>5}(RETAKE)" for code in filtered
+         if code not in taken else f"  {code:<18}{CATALOGUE[code]['name']:<25}{CATALOGUE[code]['credits']:>5} (RETAKE)" for code in filtered
     )
 
 
@@ -332,7 +332,7 @@ def _format_locked_courses(locked: list[str], subjects_taken: dict) -> str:
         return "  No Courses Available!"
     lines = []
     for code in locked:
-        missing = ", ".join(unmet_prereqs(code, subjects_taken))
+        missing = ", ".join(sorted(unmet_prereqs(code, subjects_taken)))
         if not missing:
             lines.append(f"  {code:<18}{CATALOGUE[code]['name']:<25}CGPA below {CATALOGUE[code]['min_cgpa']}")
         else:
@@ -425,6 +425,15 @@ def within_credit_limit(chosen_courses: list[str], limit: int = CREDIT_LIMIT) ->
 
 def courses_within_limit(course_codes: list[str], limit: int = CREDIT_LIMIT) -> list[str]:
     """Return the courses that still fit under the remaining credit budget.
+
+    MECHANISM 9: LAMBDA EXPRESSIONS
+        The lambda takes one course code and checks it against the rules built
+        for this student.
+
+    Advantages:
+        - It is written inline and it is used only here. so where it is written is where it is used. Improving the readability
+        - It can use with_credit_limit here directy, so reduce can directly be applied on it.
+        - Each step returns a new list instead of mutating the existing list. 
 
     Keeps a course only if the kept courses plus this one fit under
     `limit`. It reuses within_credit_limit so the rule is in one place.
