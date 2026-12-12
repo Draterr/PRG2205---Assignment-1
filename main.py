@@ -5,15 +5,15 @@ honours classification, which courses they are eligible to take, and whether a
 chosen set of courses fits their credit limit and if they have met their CGPA or course passing target.
 
 Group members and contributions:
-    Yusup  (24054843)  CGPA calculation and target checking.
+    Yusup Musayev (24054843)  CGPA calculation and target checking.
                  Mechanisms: (2) function in a variable, (8) reducing,
                  (10) list comprehensions.
-    Jordan (23103732)  Course eligibility rules.
+    Jordan OOI ZIXIAN (23103732)  Course eligibility rules.
                  Mechanisms: (3) list of functions, (4) passing functions as
                  arguments, (5) returning functions.
-    Ben    (24134157)  Student record handling, grade classification and output.
+    Poon Chun Lok (24134157)  Student record handling, grade classification and output.
                  Mechanisms: (1) separating functions and data, (6) mapping.
-    Daniel (24152399)  Prerequisite resolution, credit limits, student queries.
+    Daniel Lau Zhe Kai (24152399)  Prerequisite resolution, credit limits, student queries.
                  Mechanisms: (7) filtering, (9) lambda expressions, (11) recursion.
 
 Dependencies: Python 3.9 or later, standard library only.
@@ -23,7 +23,7 @@ Run:  python3 main.py
 """
 AI USE DECLARATION
 AI use: Yes
-Tool(s): Claude,Gemini
+Tool(s): Claude(Type hinting, Code refactoring) ,Gemini(Improving Comments)
 Purpose and affected code:
     - The functions that were affected by AI were print_student_report,_format_current_courses,_format_courses_taken,_format_available_courses,_format_locked_courses.
     - AI was also used to generate the demo data in data.py, namely CATALOGUE and STUDENTS.
@@ -31,13 +31,13 @@ Purpose and affected code:
     Some type hinting were added by AI, like the Callable and Optional types
 
 Justification: 
-    - Ben wrote the initial ouput print_student_report, we simply asked AI to refactor the code so it is more readable, claude created all of the separate _format functions to modularise the code.
+    - Poon Chun Lok wrote the initial output print_student_report, we simply asked AI to refactor the code so it is more readable, claude created all of the separate _format functions to modularise the code.
     - We initially came up with the first 3 basic student demo, but to ensure that our data is comprehensive, we asked AI to also generate 2 more for a bigger coverage.
     - This is the first time we have used type hinting, we are familiar with the basic primitive types. But when it comes to more complicated ones like Optional and Callable, we didn't know what to use. Therefore we asked AI on what is the right type to use.
 
 Verification: 
-    - For the output code, We took a screenshot of the previous output and ensure that the AI refactoration kept the same output.
-    - For the sample data, each of us made sure to look through the data to ensure that they are relaistic. Some generated data had students retaking a course they had already passed. Therefore, we all looked through the data to ensure consistency.
+    - For the output code, We took a screenshot of the previous output and ensure that the AI refactoring kept the same output.
+    - For the sample data, each of us made sure to look through the data to ensure that they are realistic. Some generated data had students retaking a course they had already passed. Therefore, we all looked through the data to ensure consistency.
     - For the type hinting code, we read up about the two AI suggested types, Callable and Optional. After understanding the type, we clarified that this is exactly the type that we were looking for.
 
 """
@@ -107,8 +107,7 @@ def calculate_cgpa(student: dict) -> float:
 
     Advantages:
         - Each step returns new totals instead of changing running variables.
-        - The initial pair (0.0, 0) also handles empty records without
-          division by zero.
+        - The initial pair (0.0, 0) keeps track of both the count and the total points
     """
 
     def step(totals: tuple[float, int], subject: tuple[str, str]) -> tuple[float, int]:
@@ -127,7 +126,6 @@ def calculate_cgpa(student: dict) -> float:
         step, student["subjects_taken"].items(), (0.0, 0)
     )
 
-    # The initial pair also handles empty records without division by zero.
     if total_credits == 0:
         return 0.0
 
@@ -169,6 +167,7 @@ def eligibility_rules(student: dict) -> list[Callable[[str], bool]]:
     - Compiles all the necessary eligible rules into one list, making it easy to manage and update.
     - Each rule can be independently modified or replaced without affecting the others.   
     """
+    #check_course_exists must be the first rule, all() stops at the first false, so the later rules don't look up a non existent code
     return [
         lambda code: check_course_exists(code),
         lambda code: check_prerequisites_met(student, code),
@@ -189,7 +188,7 @@ def make_eligibility_checker(rules: list[Callable[[str],bool]]) -> Callable[[str
 
     Advantages:
     - The eligibility checker can be reused with different course code inputs without having to input the rules each time.
-    - Accepts a function that contains a list of function for flexibility and reusability.
+    - Accepts a list of functions for flexibility and reusability.
     """
 
     def check_eligibility(course_code: str) -> bool:
@@ -355,12 +354,10 @@ def print_student_report(student: dict) -> None:
     remaining_credit = remaining_credits(student)
     courses_in_limit = courses_within_limit(unscheduled_available, remaining_credit)
 
-    taken_set = set(taken)
     available_set = set(available)
     locked = [
-        code
-        for code in CATALOGUE
-        if code not in taken_set
+        code for code in CATALOGUE
+        if not has_passed(taken.get(code))
         and code not in available_set
         and code not in current_set
     ]
@@ -432,7 +429,7 @@ def courses_within_limit(course_codes: list[str], limit: int = CREDIT_LIMIT) -> 
 
     Advantages:
         - It is written inline and it is used only here. so where it is written is where it is used. Improving the readability
-        - It can use with_credit_limit here directy, so reduce can directly be applied on it.
+        - It can use within_credit_limit here directly, so reduce can directly be applied on it.
         - Each step returns a new list instead of mutating the existing list. 
 
     Keeps a course only if the kept courses plus this one fit under
